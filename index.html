@@ -1,0 +1,468 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Opening Bell Generator</title>
+<style>
+  :root {
+    --app-bg: #eef1f6; --app-fg: #1b2433; --card: #ffffff; --muted: #5b6575; --line: #d6dce6;
+    --accent: #1f4e9c; --accent-fg: #fff; --ok: #1d7a3a; --err: #b3261e;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --app-bg: #10141b; --app-fg: #e6e9ef; --card: #1a2029; --muted: #9aa4b2; --line: #2c3440;
+      --accent: #4b7fd6; --accent-fg: #fff; --ok: #5cc27e; --err: #ef6b62;
+    }
+  }
+  :root[data-theme="dark"] {
+    --app-bg: #10141b; --app-fg: #e6e9ef; --card: #1a2029; --muted: #9aa4b2; --line: #2c3440;
+    --accent: #4b7fd6; --accent-fg: #fff; --ok: #5cc27e; --err: #ef6b62;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { background: var(--app-bg); color: var(--app-fg); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 16px; }
+  .hidden { display: none !important; }
+
+  /* ---------- login ---------- */
+  #login { min-height: 90vh; display: grid; place-items: center; }
+  #login form { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 28px; width: 100%; max-width: 360px; }
+  #login h1 { font-size: 20px; margin: 0 0 4px; }
+  #login p { margin: 0 0 18px; color: var(--muted); }
+  input[type=password] { width: 100%; padding: 11px 12px; font-size: 16px; border-radius: 8px; border: 1px solid var(--line); background: var(--app-bg); color: var(--app-fg); }
+  label.chk { display: flex; gap: 8px; align-items: center; margin: 12px 0 16px; color: var(--muted); }
+  button { font: inherit; font-weight: 600; border-radius: 8px; padding: 10px 16px; border: 1px solid var(--line); background: var(--card); color: var(--app-fg); cursor: pointer; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+  button:disabled { opacity: .55; cursor: progress; }
+  .err { color: var(--err); min-height: 1.4em; margin-top: 10px; }
+
+  /* ---------- toolbar ---------- */
+  .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+  .bar .sp { flex: 1; }
+  #status { color: var(--muted); font-size: 14px; margin: 0 0 6px; }
+  #status.ok { color: var(--ok); } #status.bad { color: var(--err); }
+  #warns { color: var(--err); font-size: 13px; margin: 0 0 10px; }
+  #edithint { font-size: 13px; color: var(--muted); margin: 0 0 8px; }
+  .stage { width: 100%; overflow: hidden; border-radius: 6px; box-shadow: 0 2px 14px rgba(0,0,0,.18); }
+  .stage-inner { transform-origin: 0 0; width: 1080px; }
+
+  /* ---------- poster (fixed light palette: it is an image) ---------- */
+  @font-face { font-family: "PosterRoboto"; src: url(vendor/fonts/roboto-latin-400-normal.woff2) format("woff2"); font-weight: 400; }
+  @font-face { font-family: "PosterRoboto"; src: url(vendor/fonts/roboto-latin-500-normal.woff2) format("woff2"); font-weight: 500; }
+  @font-face { font-family: "PosterRoboto"; src: url(vendor/fonts/roboto-latin-700-normal.woff2) format("woff2"); font-weight: 700; }
+  @font-face { font-family: "PosterRoboto"; src: url(vendor/fonts/roboto-latin-900-italic.woff2) format("woff2"); font-weight: 900; font-style: italic; }
+  #poster { --fh: 22px; --fb: 19px; --fs: 15px; --brand: #0245ad; --brand-d: #01307a; --brand-l: #eaf0fb; --red: #e60000; --ink: #1c2230; --muted: #5f6878; --up: #1e8a3c; --down: #c62828; --rule: #dde1e7; --card: #f6f7f9;
+    width: 1080px; height: 1350px; background: #fff; color: var(--ink); font-family: "PosterRoboto", Arial, sans-serif;
+    position: relative; display: flex; flex-direction: column; -webkit-font-smoothing: antialiased; }
+  #poster[contenteditable="true"] { outline: 3px dashed #f0a500; outline-offset: -3px; }
+  #poster b { font-weight: 700; }
+  .up { color: var(--up); } .dn { color: var(--down); }
+
+  .hd { position: relative; height: 96px; margin-top: 16px; flex: none; }
+  .hd .band { position: absolute; left: 0; right: 0; top: 14px; height: 62px;
+    background: repeating-linear-gradient(135deg, rgba(255,255,255,.045) 0 14px, rgba(255,255,255,0) 14px 28px), linear-gradient(90deg, var(--brand-d), var(--brand) 55%, #0a58d0);
+    border-bottom: 5px solid var(--red); box-shadow: 0 3px 8px rgba(1,48,122,.25); }
+  .hd .ttl { position: absolute; left: 30px; top: 14px; height: 62px; display: flex; align-items: center; color: #fff; font-size: 35px; font-weight: 700; white-space: nowrap; }
+  .hd .ttl .pipe { opacity: .7; margin: 0 16px; font-weight: 400; }
+  .hd .ttl .dt { font-weight: 500; }
+  .hd .ttl sup { font-size: 18px; margin-left: 1px; position: relative; top: 3px; }
+  .hd .logo { position: absolute; right: 18px; top: 0; height: 94px; width: 336px; background: #fff; border: 3px solid var(--brand); border-radius: 16px; display: flex; align-items: center; justify-content: center; box-shadow: 0 6px 14px rgba(1,48,122,.28); }
+  .hd .logo img { width: 286px; height: auto; display: block; }
+
+  ul.bl { margin: 12px 34px 0 30px; padding: 0 0 0 26px; font-size: var(--fb); line-height: 1.5; text-align: justify; flex: none; }
+  ul.bl { list-style: none; }
+  ul.bl li { margin: 0 0 5px; padding-left: 6px; position: relative; }
+  ul.bl li::before { content: ""; position: absolute; left: -20px; top: 11px; width: 9px; height: 9px; background: var(--red); transform: rotate(45deg); border-radius: 1px; }
+  ul.bl b { color: var(--brand-d); }
+  ul.bl b.up { color: var(--up); } ul.bl b.dn { color: var(--down); }
+
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; padding: 0 18px; flex: none; }
+  .sec-t { display: flex; align-items: center; justify-content: center; gap: 12px; font-size: var(--fh); font-weight: 700; height: 48px; color: var(--brand-d); letter-spacing: .2px; }
+  .sec-t svg { width: 38px; height: 38px; }
+  .tw { border: 1px solid #cfd6e2; border-radius: 10px; overflow: hidden; margin-bottom: 12px; box-shadow: 0 2px 6px rgba(1,48,122,.08); }
+  table.t { width: 100%; border-collapse: collapse; font-size: var(--fb); text-align: center; table-layout: fixed; }
+  table.t td, table.t th { border-top: 1px solid var(--rule); padding: 0 4px; height: 33px; white-space: nowrap; overflow: hidden; }
+  table.t td + td, table.t th + th { border-left: 1px solid var(--rule); }
+  table.t tr:nth-child(odd) td { background: #fafbfc; }
+  table.t td { font-weight: 500; }
+  table.t td.num { font-variant-numeric: tabular-nums; font-weight: 400; }
+  table.t .h1 th { color: #fff; font-weight: 700; font-size: var(--fh); height: 38px; border: 0; letter-spacing: .2px; }
+  table.t .h2 th { font-weight: 500; font-size: var(--fs); height: 29px; color: #3a4250; text-transform: none; }
+  .rise .h1 th { background: linear-gradient(180deg, #8dba3d, #6f9a2a); } .rise .h2 th { background: #e6f0db; }
+  .fall .h1 th { background: linear-gradient(180deg, #c0302f, #94201f); } .fall .h2 th { background: #f7e0e0; }
+  .foc .h1 th { background: linear-gradient(180deg, #1a5fc4, var(--brand-d)); }
+  .foc .h2 th.a { background: #e6f0db; } .foc .h2 th.b { background: #f7e0e0; }
+
+  .oi { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; padding: 0 18px; flex: none; }
+  .oi .box { border: 2.5px solid; border-radius: 20px; text-align: center; padding: 6px 4px 10px; font-size: var(--fb); line-height: 1.6; }
+  .oi .box .bt { font-size: var(--fh); font-weight: 700; line-height: 1.5; margin-bottom: 4px; padding-bottom: 4px; border-bottom: 1px solid var(--rule); margin-left: 14px; margin-right: 14px; }
+  .oi .box .it { white-space: nowrap; font-weight: 500; }
+  .oi .box .it span { font-weight: 400; font-variant-numeric: tabular-nums; }
+  .oi .box { box-shadow: 0 2px 8px rgba(0,0,0,.06); }
+  .oi .g { border-color: #74ad46; background: linear-gradient(180deg, #fff, #f3f9ec); } .oi .g .bt { color: #3b7a1f; }
+  .oi .r { border-color: #d52d2d; background: linear-gradient(180deg, #fff, #fdf0f0); } .oi .r .bt { color: #c41f1f; }
+
+  .btm { display: grid; grid-template-columns: 1fr 1fr 1.15fr 1.05fr; gap: 12px; padding: 14px 18px 14px; flex: 1; min-height: 0; }
+  .ft { flex: none; height: 14px; background: linear-gradient(90deg, var(--brand-d), var(--brand) 55%, #0a58d0); border-top: 4px solid var(--red); }
+  .card { background: linear-gradient(180deg, #fff, #f3f6fb); border: 1px solid #d5ddeb; border-radius: 14px; box-shadow: 0 2px 8px rgba(1,48,122,.10); overflow: hidden; display: flex; flex-direction: column; font-size: var(--fb); line-height: 1.4; }
+  .card .ct { display: flex; align-items: center; justify-content: center; gap: 10px; font-size: var(--fh); font-weight: 700; height: 50px; color: #fff; letter-spacing: .3px; flex: none;
+    background: linear-gradient(90deg, var(--brand-d), var(--brand)); border-bottom: 3px solid var(--red); }
+  .card .ct .ic { width: 34px; height: 34px; border-radius: 50%; background: #fff; display: grid; place-items: center; }
+  .card .ct svg { width: 24px; height: 24px; }
+  .card .bd { padding: 10px 14px; flex: 1; display: flex; flex-direction: column; }
+  .muted { color: var(--muted); font-size: var(--fs); font-weight: 500; letter-spacing: .2px; }
+  .banz { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 0; }
+  .ban { font-weight: 700; color: var(--down); text-align: center; line-height: 1.3; letter-spacing: .3px; }
+  .ban.cols { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 4px 8px; letter-spacing: 0; line-height: 1.4; }
+  .ban.none { color: var(--muted); font-weight: 500; }
+  .crude { flex: none; }
+  .crude .kv { margin: 2px 0; }
+  .hr { border-top: 1px solid #dcdfe5; margin: 10px 0; }
+  .kv { display: flex; justify-content: space-between; gap: 6px; white-space: nowrap; }
+  .kv b { font-weight: 500; }
+  .kv .v { font-variant-numeric: tabular-nums; }
+  .ev { margin-bottom: 12px; }
+  .ev .cc { display: inline-block; font-size: 13px; font-weight: 700; color: #fff; background: var(--brand); border-radius: 4px; padding: 1px 7px; margin-bottom: 3px; letter-spacing: .4px; }
+  .ev .tx { font-weight: 500; }
+  .wm .bd { justify-content: center; padding: 10px 12px; }
+  .wm .kv { display: grid; grid-template-columns: 82px 1fr 70px; gap: 0 6px; margin: 4px 0; }
+  .wm .kv .v { text-align: right; }
+  .wm .hr { margin: 10px 0 8px; }
+  .wm .muted { margin-bottom: 2px; }
+  .sent .bd { align-items: center; justify-content: center; text-align: center; padding: 8px 8px 12px; }
+  .sent .mk { display: none; }
+  .sent .lbl { font-weight: 700; font-size: 26px; letter-spacing: .6px; margin-top: 2px; white-space: nowrap; }
+  #srcs { margin: 14px 0 30px; font-size: 13px; color: var(--muted); }
+  #srcs summary { cursor: pointer; font-weight: 600; color: var(--app-fg); }
+  #srcs ul { margin: 6px 0 0; padding-left: 18px; } #srcs a { color: var(--accent); }
+  .sent .vix { margin-top: 6px; font-size: var(--fs); color: var(--muted); font-weight: 500; }
+</style>
+</head>
+<body>
+<div id="login" class="wrap">
+  <form id="loginForm" autocomplete="on">
+    <h1>Opening Bell</h1>
+    <p>Enter the site password to continue.</p>
+    <input id="pw" type="password" autocomplete="current-password" placeholder="Password" required>
+    <label class="chk"><input id="remember" type="checkbox" checked> Remember on this device</label>
+    <button class="primary" style="width:100%">Unlock</button>
+    <div class="err" id="loginErr"></div>
+  </form>
+</div>
+
+<div id="app" class="wrap hidden">
+  <div class="bar">
+    <button class="primary" id="btnGen">⟳ Generate today's poster</button>
+    <button id="btnDl">⬇ Download PNG</button>
+    <button id="btnShare" class="hidden">Share</button>
+    <button id="btnEdit">✎ Edit text</button>
+    <span class="sp"></span>
+    <button id="btnLogout">Lock</button>
+  </div>
+  <p id="status"></p>
+  <p id="warns"></p>
+  <p id="edithint" class="hidden">Click any text on the poster to change it. Changes are kept only in this download — the next generation starts fresh.</p>
+  <div class="stage" id="stage"><div class="stage-inner" id="stageInner">
+    <div id="poster"></div>
+  </div></div>
+  <details id="srcs"><summary>Data sources (official only)</summary><ul id="srcList"></ul>
+    <p>OI buildup: NSE stock futures, all expiries combined, ranked by OI % change (not absolute OI). Price direction from the near-month future.</p></details>
+</div>
+
+<script src="vendor/html-to-image.js"></script>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const KEY_STORE = "ob_key_v1";
+  const ONCE = "ob_once_v1";   // carries the password across the self-reload after generating
+  const WORKFLOW = "generate.yml";
+  let state = { key: null, payload: null, genAt: null };
+
+  // ---------------- crypto ----------------
+  const b64d = (s) => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+  const b64e = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf)));
+  async function deriveKey(pw, enc) {
+    const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(pw), "PBKDF2", false, ["deriveBits"]);
+    return crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: b64d(enc.salt), iterations: enc.iter }, base, 256);
+  }
+  async function decrypt(rawKey, enc) {
+    const k = await crypto.subtle.importKey("raw", rawKey, "AES-GCM", false, ["decrypt"]);
+    const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: b64d(enc.iv) }, k, b64d(enc.ct));
+    return JSON.parse(new TextDecoder().decode(pt));
+  }
+  async function fetchEnc() {
+    const r = await fetch("data.enc.json?t=" + Date.now(), { cache: "no-store" });
+    if (!r.ok) throw new Error("No data published yet (HTTP " + r.status + ")");
+    return r.json();
+  }
+  const store = {
+    get() { try { return localStorage.getItem(KEY_STORE); } catch { return null; } },
+    set(v) { try { localStorage.setItem(KEY_STORE, v); } catch {} },
+    del() { try { localStorage.removeItem(KEY_STORE); } catch {} },
+  };
+  // the stored key is tied to a salt; keep both
+  async function unlockWithPassword(pw, remember) {
+    const enc = await fetchEnc();
+    const raw = await deriveKey(pw, enc);
+    const payload = await decrypt(raw, enc);   // throws on wrong password
+    state.key = { pw, raw, salt: enc.salt };
+    if (remember) store.set(JSON.stringify({ pw }));
+    show(payload, enc);
+  }
+
+
+  // ---------------- UI ----------------
+  function setStatus(msg, cls = "") { const s = $("status"); s.textContent = msg; s.className = cls; }
+  function show(payload, enc) {
+    state.payload = payload; state.genAt = enc.generated_at;
+    $("login").classList.add("hidden"); $("app").classList.remove("hidden");
+    render(payload.data);
+    const g = new Date(payload.data.generated_at);
+    setStatus("Data generated " + g.toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" }) + " IST · market data of " + fmtDate(payload.data.last_session));
+    $("warns").textContent = (payload.data.warnings || []).length ? "⚠ " + payload.data.warnings.join(" · ") : "";
+    $("srcList").innerHTML = (payload.data.sources || []).map(x => `<li>${esc(x.name)} — <a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(new URL(x.url).hostname)}</a></li>`).join("");
+    $("btnGen").title = payload.dispatch_token ? "" : "Add the DISPATCH_TOKEN secret to enable this button";
+    fit();
+  }
+  function fit() {
+    const w = $("stage").clientWidth, s = w / 1080;
+    $("stageInner").style.transform = `scale(${s})`;
+    $("stage").style.height = (1350 * s) + "px";
+  }
+  window.addEventListener("resize", fit);
+
+  // ---------------- poster ----------------
+  const esc = (s) => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const months = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+  const ordinal = (n) => (n % 100 >= 11 && n % 100 <= 13) ? "TH" : ({1:"ST",2:"ND",3:"RD"}[n % 10] || "TH");
+  const parseD = (iso) => { const [y,m,d] = iso.split("-").map(Number); return { y, m, d }; };
+  const fmtDate = (iso) => { const { y, m, d } = parseD(iso); return `${d} ${months[m-1]} ${y}`; };
+  const ddmm = (iso) => { const { m, d } = parseD(iso); return String(d).padStart(2,"0") + "/" + String(m).padStart(2,"0"); };
+  const ddmmDash = (iso) => ddmm(iso).replace("/", "-");
+  const inr = (n) => Number(n).toLocaleString("en-IN");
+  const num = (n) => Number(n).toFixed(2);
+  const sgn = (n) => (n >= 0 ? "+" : "") + Number(n).toFixed(2);
+  const pad3 = (a) => { const r = (a || []).slice(0, 3); while (r.length < 3) r.push(null); return r; };
+
+  const ICON = {
+    candles: `<svg viewBox="0 0 40 40"><g stroke="#222" stroke-width="1.6" fill="none"><path d="M4 36h33M4 4v32"/><path d="M11 9v22M19 6v24M27 12v18M34 8v20"/></g><g fill="#222"><rect x="9" y="13" width="4" height="12"/><rect x="25" y="16" width="4" height="9"/></g><g fill="#fff" stroke="#222" stroke-width="1.4"><rect x="17" y="10" width="4" height="13"/><rect x="32" y="12" width="4" height="10"/></g></svg>`,
+    bars: `<svg viewBox="0 0 40 40"><rect x="4" y="22" width="7" height="14" fill="#f5b400"/><rect x="14" y="14" width="7" height="22" fill="#e8453c"/><rect x="24" y="18" width="7" height="18" fill="#2d86ab"/><path d="M4 16 14 8l10 5 12-10" stroke="#5aa832" stroke-width="2.4" fill="none"/><path d="M31 3h5v5" stroke="#5aa832" stroke-width="2.4" fill="none"/></svg>`,
+    deriv: `<svg viewBox="0 0 44 40"><rect x="14" y="16" width="6" height="12" fill="#e8453c"/><rect x="22" y="10" width="6" height="18" fill="#f5b400"/><rect x="30" y="4" width="6" height="24" fill="#2d86ab"/><path d="M4 30h10l8 4h14c2 0 2 3 0 3H20M4 26c4 0 8 0 12 4" stroke="#333" stroke-width="2" fill="#f2c9a0"/><path d="M12 22 22 12l6 4 10-12" stroke="#5aa832" stroke-width="2.2" fill="none"/></svg>`,
+    ban: `<svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="16" fill="none" stroke="#e02424" stroke-width="5"/><path d="M9 31 31 9" stroke="#e02424" stroke-width="5"/></svg>`,
+    cal: `<svg viewBox="0 0 40 40"><rect x="4" y="7" width="32" height="29" rx="3" fill="#fff" stroke="#333" stroke-width="2"/><rect x="4" y="7" width="32" height="8" fill="#e8453c"/><path d="M12 3v8M28 3v8" stroke="#333" stroke-width="3"/><g fill="#333"><rect x="10" y="19" width="4" height="4"/><rect x="18" y="19" width="4" height="4"/><rect x="26" y="19" width="4" height="4"/><rect x="10" y="27" width="4" height="4"/><rect x="18" y="27" width="4" height="4"/></g><circle cx="28" cy="29" r="6" fill="#5aa832"/><path d="m25 29 2 2 4-4" stroke="#fff" stroke-width="2" fill="none"/></svg>`,
+    globe: `<svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="17" fill="#2f8fe0"/><path d="M10 9c4 2 3 6 7 7s2 6-1 8-1 7 2 9M27 6c-2 4 2 6 5 6s4 5 2 8-6 2-7 6 2 6 0 8" fill="#58b947"/><path d="M11 10c3 1 4 4 6 5 3 1 1 5 0 7s-4 2-6 0-6-4-6-7c1-2 3-4 6-5zM25 8c2 1 4 2 6 2 2 1 4 5 3 8-2 2-5 2-6 5-1 2 1 6-1 8-3 1-5-2-5-5s1-6-1-8 1-6 4-10z" fill="#58b947"/></svg>`,
+    barrels: (() => {
+      // three glossy black drums with yellow labels (centre drum larger, in front)
+      const drum = (x, y, w, h) => {
+        const rx = w / 2, ry = Math.max(2, w * 0.09);
+        return `<g transform="translate(${x} ${y})">
+          <path d="M0 ${ry} V${h - ry} A${rx} ${ry} 0 0 0 ${w} ${h - ry} V${ry} Z" fill="url(#dg)"/>
+          <ellipse cx="${rx}" cy="${ry}" rx="${rx}" ry="${ry}" fill="#2b2b2b"/>
+          <ellipse cx="${rx}" cy="${ry + 0.3}" rx="${rx - 1.6}" ry="${ry - 0.9}" fill="#111"/>
+          <path d="M0 ${h * 0.3} A${rx} ${ry} 0 0 0 ${w} ${h * 0.3} M0 ${h * 0.72} A${rx} ${ry} 0 0 0 ${w} ${h * 0.72}" stroke="#4a4a4a" stroke-width="1" fill="none"/>
+          <rect x="${w * 0.3}" y="${h * 0.47}" width="${w * 0.4}" height="${h * 0.12}" rx="1.2" fill="url(#lg)"/></g>`;
+      };
+      return `<svg viewBox="0 0 92 50" width="92" height="50"><defs>
+        <linearGradient id="dg" x1="0" x2="1"><stop offset="0" stop-color="#050505"/><stop offset=".28" stop-color="#4a4a4a"/><stop offset=".42" stop-color="#1c1c1c"/><stop offset="1" stop-color="#000"/></linearGradient>
+        <linearGradient id="lg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#e8d75a"/><stop offset="1" stop-color="#a8921a"/></linearGradient></defs>
+        ${drum(4, 8, 28, 38)}${drum(60, 8, 28, 38)}${drum(24, 2, 44, 46)}</svg>`;
+    })(),
+  };
+
+  function tbl(cls, title, sub, rows, numCols = []) {
+    return `<div class="tw"><table class="t ${cls}"><tr class="h1"><th colspan="${sub.length}">${title}</th></tr>
+      <tr class="h2">${sub.map((s, i) => `<th class="${i ? "b" : "a"}">${s}</th>`).join("")}</tr>
+      ${rows.map(r => `<tr>${r.map((c, i) => `<td class="${numCols.includes(i) ? "num" : ""}">${esc(c ?? "")}</td>`).join("")}</tr>`).join("")}</table></div>`;
+  }
+  function gauge(score) {
+    const cx = 120, cy = 110, R = 96, r0 = 60;
+    const cols = ["#d81f1f", "#f2711c", "#f6c21a", "#9bcc4a", "#2f9e44"];
+    const pt = (a, rad) => [cx + rad * Math.cos(a), cy - rad * Math.sin(a)];
+    let segs = "";
+    cols.forEach((c, i) => {
+      const a0 = Math.PI - i * Math.PI / 5, a1 = Math.PI - (i + 1) * Math.PI / 5;
+      const [x0, y0] = pt(a0, R), [x1, y1] = pt(a1, R), [x2, y2] = pt(a1, r0), [x3, y3] = pt(a0, r0);
+      segs += `<path d="M${x0} ${y0}A${R} ${R} 0 0 1 ${x1} ${y1}L${x2} ${y2}A${r0} ${r0} 0 0 0 ${x3} ${y3}Z" fill="${c}" stroke="#fff" stroke-width="2"/>`;
+    });
+    const a = Math.PI * (1 - Math.min(100, Math.max(0, score)) / 100);
+    const [nx, ny] = pt(a, R - 8);
+    const lab = (t, x, anchor) => `<text x="${x}" y="${cy + 16}" font-size="11" font-weight="500" fill="#5f6878" text-anchor="${anchor}" font-family="PosterRoboto, Arial">${t}</text>`;
+    return `<svg viewBox="0 0 240 128" width="226">${segs}
+      <line x1="${cx}" y1="${cy}" x2="${nx}" y2="${ny}" stroke="#1c2230" stroke-width="5" stroke-linecap="round"/>
+      <circle cx="${cx}" cy="${cy}" r="9" fill="#1c2230"/><circle cx="${cx}" cy="${cy}" r="3" fill="#fff"/>
+      ${lab("Fear", cx - R, "start")}${lab("Greed", cx + R, "end")}</svg>`;
+  }
+  // bold the numbers / key words in the bullet text (text itself stays editable)
+  function emph(t) {
+    return esc(t)
+      .replace(/\b(gap up)\b/, '<b class="up">$1</b>').replace(/\b(gap down)\b/, '<b class="dn">$1</b>').replace(/open (flat)\b/, 'open <b>$1</b>')
+      .replace(/(\(-?\d+ pts\))/, "<b>$1</b>")
+      .replace(/\b(\d{4,6}(?:\.\d+)?(?:-\d{4,6})?)\b/g, "<b>$1</b>");
+  }
+
+  function render(d) {
+    const { y, m, d: day } = parseD(d.poster_date);
+    const ls = ddmmDash(d.last_session);
+    const uv = d.unusual || {}, oi = d.oi || {}, w = d.world || {};
+    const vrow = (x) => x ? [x.sym, inr(x.vol), inr(x.avg)] : ["", "", ""];
+    const two = (a, b) => pad3(a).map((x, i) => [x || "", pad3(b)[i] || ""]);
+    const box = (cls, t, list) => `<div class="box ${cls}"><div class="bt">${t}</div>${pad3(list).map(x => x
+      ? `<div class="it">${esc(x.sym)} <span class="${x.pct >= 0 ? "up" : "dn"}">(${num(x.pct)}%)</span></div>` : `<div class="it">&nbsp;</div>`).join("")}</div>`;
+    const pct = (q) => q.chg / (q.price - q.chg) * 100;
+    const wq = (lbl, q) => q
+      ? `<div class="kv"><b>${lbl}</b><span class="v">${num(q.price)}</span><span class="v c ${q.chg >= 0 ? "up" : "dn"}">${sgn(pct(q))}%</span></div>`
+      : `<div class="kv"><b>${lbl}</b><span>—</span><span class="c"></span></div>`;
+    const usDate = (w.dji || w.nasdaq || w.ftse || {}).date || d.last_session;
+    const asof = `${d.asof} (${ddmm(d.poster_date)})`;
+    const ev = d.events || {};
+    const evg = (k) => `<div class="ev"><span class="cc">${k.toUpperCase()}</span><div class="tx">${(ev[k] && ev[k].length ? ev[k] : ["No major release"]).map(esc).join("<br>")}</div></div>`;
+    const s = d.sentiment || { score: 50, label: "CONSOLIDATION" };
+    const sentColor = { "EXTREME FEAR": "#c62828", "FEAR": "#e65100", "CONSOLIDATION": "#c89400", "GREED": "#2e9b4f", "EXTREME GREED": "#1b7d32" }[s.label] || "#2e9b4f";
+    const ban = d.fo_ban;
+    // ban list fills its space: bigger text for short lists, two columns for long ones
+    const nb = ban ? ban.length : 0;
+    const banSize = nb <= 3 ? "var(--fh)" : nb <= 5 ? "var(--fb)" : "var(--fs)";
+    const banHtml = ban == null ? `<div class="ban none" style="font-size:var(--fh)">Not published</div>`
+      : nb ? `<div class="ban${nb > 5 ? " cols" : ""}" style="font-size:${banSize}">${ban.map(x => `<div>${esc(x)}</div>`).join("")}</div>`
+      : `<div class="ban none" style="font-size:var(--fh)">None</div>`;
+
+    $("poster").innerHTML = `
+      <div class="hd"><div class="band"></div>
+        <div class="ttl">Opening Bell<span class="pipe">|</span><span class="dt">${day}<sup>${ordinal(day)}</sup>&nbsp;${months[m-1]} ${y}</span></div>
+        <div class="logo"><img src="logo.png" alt="Tradeswift"></div></div>
+      <ul class="bl">${(d.bullets || []).map(b => `<li>${emph(b)}</li>`).join("")}</ul>
+      <div class="two">
+        <div><div class="sec-t">${ICON.candles}<span>Unusual Volume</span></div>
+          ${tbl("rise", "Rising", ["Stocks", ls + " Volume", "Average"], pad3(uv.rising).map(vrow), [1, 2])}
+          ${tbl("fall", "Falling", ["Stocks", ls + " Volume", "Average"], pad3(uv.falling).map(vrow), [1, 2])}</div>
+        <div><div class="sec-t">${ICON.bars}<span>Stocks in Focus</span></div>
+          ${tbl("foc", "Close with respect to 30 DSMA", ["Above", "Below"], two(d.dsma?.above, d.dsma?.below))}
+          ${tbl("foc", "Breaching previous week high/low", ["Above", "Below"], two(d.week?.above, d.week?.below))}</div>
+      </div>
+      <div class="sec-t" style="margin:0 0 8px">${ICON.deriv}<span>Derivative Positions (Based on OI)</span></div>
+      <div class="oi">
+        ${box("g", "Long Buildup", oi.long_buildup)}${box("r", "Short Covering", oi.short_covering)}
+        ${box("g", "Long Unwinding", oi.long_unwinding)}${box("r", "Short Buildup", oi.short_buildup)}
+      </div>
+      <div class="btm">
+        <div class="card"><div class="ct"><span class="ic">${ICON.ban}</span><span>FO Ban</span></div>
+          <div class="bd"><div class="banz">${banHtml}</div>
+            <div class="crude"><div class="hr" style="margin-top:4px"></div>
+            ${nb > 8 ? "" : `<div style="text-align:center;margin-top:-2px">${ICON.barrels}</div>`}
+            <div class="muted" style="text-align:center">As on ${asof}</div>
+            <div class="kv" style="margin-top:6px"><b>BRENT</b><span class="v">$ ${w.brent ? num(w.brent.price) : "—"}</span></div>
+            <div class="kv"><b>WTI</b><span class="v">$ ${w.wti ? num(w.wti.price) : "—"}</span></div></div></div></div>
+        <div class="card"><div class="ct"><span class="ic">${ICON.cal}</span><span>Events</span></div>
+          <div class="bd">${evg("India")}${evg("UK")}${evg("US")}</div></div>
+        <div class="card wm"><div class="ct"><span class="ic">${ICON.globe}</span><span>World Markets</span></div>
+          <div class="bd"><div class="muted">Market Close on ${ddmm(usDate)}</div>${wq("DJI", w.dji)}${wq("NASDAQ", w.nasdaq)}${wq("FTSE", w.ftse)}
+          <div class="hr"></div><div class="muted">As on ${asof}</div>${wq("NI225", w.n225)}${wq("HSI", w.hsi)}</div></div>
+        <div class="card sent"><div class="ct"><span>Market Sentiment</span></div><div class="bd">${gauge(s.score)}<div class="mk">MARKET SENTIMENT</div>
+          <div class="lbl" style="color:${sentColor}">${esc(s.label)}</div>
+          ${s.vix != null ? `<div class="vix">India VIX ${num(s.vix)} <span class="${s.vix_chg > 0 ? "dn" : "up"}">(${sgn(s.vix_chg)})</span></div>` : ""}</div></div>
+      </div>
+      <div class="ft"></div>`;
+  }
+
+  // ---------------- actions ----------------
+  async function toBlob() {
+    await document.fonts.ready;
+    const p = $("poster"); const was = p.contentEditable;
+    p.contentEditable = "false";
+    try { return await htmlToImage.toBlob(p, { pixelRatio: 2, width: 1080, height: 1350, backgroundColor: "#fff" }); }
+    finally { p.contentEditable = was; }
+  }
+  const fileName = () => `Opening_Bell_${state.payload.data.poster_date}.png`;
+  $("btnDl").onclick = async () => {
+    const blob = await toBlob(); const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob); a.download = fileName(); a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  };
+  if (navigator.canShare && navigator.canShare({ files: [new File([""], "x.png", { type: "image/png" })] })) {
+    $("btnShare").classList.remove("hidden");
+    $("btnShare").onclick = async () => {
+      const f = new File([await toBlob()], fileName(), { type: "image/png" });
+      try { await navigator.share({ files: [f] }); } catch {}
+    };
+  }
+  $("btnEdit").onclick = () => {
+    const p = $("poster"), on = p.contentEditable !== "true";
+    p.contentEditable = on ? "true" : "false";
+    $("btnEdit").textContent = on ? "✓ Done editing" : "✎ Edit text";
+    $("edithint").classList.toggle("hidden", !on);
+  };
+  $("btnLogout").onclick = () => { store.del(); location.reload(); };
+
+  const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+  async function gh(path, opts = {}) {
+    const p = state.payload;
+    const r = await fetch(`https://api.github.com/repos/${p.repo}${path}`, {
+      ...opts, headers: { Accept: "application/vnd.github+json", Authorization: `Bearer ${p.dispatch_token}`, "X-GitHub-Api-Version": "2022-11-28", ...(opts.headers || {}) },
+    });
+    if (!r.ok && r.status !== 204) throw new Error(`GitHub API ${r.status}: ${(await r.text()).slice(0, 160)}`);
+    return r.status === 204 ? null : r.json();
+  }
+  $("btnGen").onclick = async () => {
+    const p = state.payload;
+    if (!p.dispatch_token) { setStatus("Add the DISPATCH_TOKEN repository secret to enable one-click generation (see README). Meanwhile run the workflow from the Actions tab.", "bad"); return; }
+    const btn = $("btnGen"); btn.disabled = true;
+    const before = state.genAt; const t0 = Date.now();
+    try {
+      setStatus("Starting generation…");
+      await gh(`/actions/workflows/${WORKFLOW}/dispatches`, { method: "POST", body: JSON.stringify({ ref: p.ref || "main" }) });
+      let run = null;
+      while (Date.now() - t0 < 8 * 60e3) {
+        await sleep(6000);
+        const runs = await gh(`/actions/workflows/${WORKFLOW}/runs?event=workflow_dispatch&per_page=1`);
+        run = runs.workflow_runs[0];
+        const secs = Math.round((Date.now() - t0) / 1000);
+        if (run && new Date(run.created_at).getTime() > t0 - 60e3) {
+          if (run.status === "completed") break;
+          setStatus(`Fetching live market data and publishing… (${run.status}, ${secs}s)`);
+        } else setStatus(`Waiting for the job to start… (${secs}s)`);
+      }
+      if (!run || run.status !== "completed") throw new Error("Timed out waiting for the job");
+      if (run.conclusion !== "success") throw new Error(`Job ${run.conclusion}. Open ${run.html_url} for the log.`);
+      setStatus("Published. Loading the new poster…");
+      while (Date.now() - t0 < 12 * 60e3) {
+        const enc = await fetchEnc();
+        if (enc.generated_at !== before) {
+          // full reload so the page code (layout, logo, styles) is fresh too, not just the data
+          try { sessionStorage.setItem(ONCE, JSON.stringify({ pw: state.key.pw, msg: "✓ New poster loaded" })); } catch {}
+          location.replace(location.pathname + "?v=" + Date.now());
+          return;
+        }
+        await sleep(8000);
+      }
+      throw new Error("New data not visible yet — refresh the page in a minute.");
+    } catch (e) { setStatus("✗ " + e.message, "bad"); }
+    finally { btn.disabled = false; }
+  };
+
+  // ---------------- boot ----------------
+  $("loginForm").onsubmit = async (e) => {
+    e.preventDefault(); $("loginErr").textContent = "";
+    const b = e.target.querySelector("button"); b.disabled = true;
+    try { await unlockWithPassword($("pw").value, $("remember").checked); }
+    catch (err) { $("loginErr").textContent = err.name === "OperationError" ? "Wrong password." : err.message; }
+    finally { b.disabled = false; }
+  };
+  (async () => {
+    if (location.search) history.replaceState(null, "", location.pathname);
+    let once = null;
+    try { once = JSON.parse(sessionStorage.getItem(ONCE) || "null"); sessionStorage.removeItem(ONCE); } catch {}
+    if (once) {
+      try { await unlockWithPassword(once.pw, false); setStatus($("status").textContent + " · " + once.msg, "ok"); return; } catch {}
+    }
+    const saved = store.get();
+    if (saved) {
+      try { await unlockWithPassword(JSON.parse(saved).pw, true); return; } catch { store.del(); }
+    }
+    $("pw").focus();
+  })();
+})();
+</script>
+</body>
+</html>
